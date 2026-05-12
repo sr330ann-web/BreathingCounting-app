@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Diaphragmatic breathing check-in</title>
+  <style>
+    :root {
+      --bg-deep: #0a0e17;
+      --accent-in: #5eead4;
+      --accent-hold: #a5b4fc;
+      --accent-out: #94a3b8;
+      --glow-in: rgba(94, 234, 212, 0.45);
+      --glow-hold: rgba(165, 180, 252, 0.4);
+      --glow-out: rgba(148, 163, 184, 0.35);
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --ring-min: 120px;
+      --ring-max: 280px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100dvh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+      background: radial-gradient(ellipse 80% 60% at 50% 20%, #1a2744 0%, var(--bg-deep) 55%);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px 32px;
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      margin-bottom: 8px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .subtitle {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 28px;
+      text-align: center;
+    }
+
+    .stage {
+      font-size: 1.75rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      min-height: 2.2em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .stage.inhale { color: var(--accent-in); }
+    .stage.hold { color: var(--accent-hold); }
+    .stage.exhale { color: var(--accent-out); }
+
+    .countdown {
+      font-variant-numeric: tabular-nums;
+      font-size: 3.5rem;
+      font-weight: 700;
+      line-height: 1;
+      margin-bottom: 36px;
+      text-shadow: 0 0 40px rgba(255, 255, 255, 0.12);
+    }
+
+    .ring-wrap {
+      position: relative;
+      width: min(92vw, 360px);
+      height: min(92vw, 360px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 36px;
+    }
+
+    .ring {
+      position: absolute;
+      border-radius: 50%;
+      transition: box-shadow 0.35s ease, border-color 0.35s ease;
+      will-change: width, height, transform;
+    }
+
+    .ring-outer {
+      border: 2px solid rgba(255, 255, 255, 0.08);
+      background: radial-gradient(
+        circle at 45% 40%,
+        rgba(255, 255, 255, 0.06) 0%,
+        transparent 55%
+      );
+    }
+
+    .ring-glow {
+      pointer-events: none;
+      filter: blur(18px);
+      opacity: 0.85;
+      mix-blend-mode: screen;
+    }
+
+    .ring-inner {
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: radial-gradient(
+        circle at 50% 45%,
+        rgba(255, 255, 255, 0.12) 0%,
+        transparent 70%
+      );
+    }
+
+    .ring-wrap.inhale .ring-outer,
+    .ring-wrap.inhale .ring-inner {
+      border-color: rgba(94, 234, 212, 0.35);
+      box-shadow:
+        0 0 60px var(--glow-in),
+        inset 0 0 40px rgba(94, 234, 212, 0.08);
+    }
+
+    .ring-wrap.inhale .ring-glow {
+      background: radial-gradient(circle, var(--glow-in) 0%, transparent 70%);
+    }
+
+    .ring-wrap.hold .ring-outer,
+    .ring-wrap.hold .ring-inner {
+      border-color: rgba(165, 180, 252, 0.4);
+      box-shadow:
+        0 0 50px var(--glow-hold),
+        inset 0 0 35px rgba(165, 180, 252, 0.1);
+    }
+
+    .ring-wrap.hold .ring-glow {
+      background: radial-gradient(circle, var(--glow-hold) 0%, transparent 70%);
+    }
+
+    .ring-wrap.exhale .ring-outer,
+    .ring-wrap.exhale .ring-inner {
+      border-color: rgba(148, 163, 184, 0.3);
+      box-shadow:
+        0 0 45px var(--glow-out),
+        inset 0 0 30px rgba(148, 163, 184, 0.06);
+    }
+
+    .ring-wrap.exhale .ring-glow {
+      background: radial-gradient(circle, var(--glow-out) 0%, transparent 70%);
+    }
+
+    .center-label {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      max-width: 160px;
+      line-height: 1.45;
+    }
+
+    .stats {
+      display: flex;
+      gap: 32px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .stat {
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 2rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-in);
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+      max-width: 140px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.95rem;
+      padding: 12px 24px;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.2s;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #2dd4bf, #14b8a6);
+      color: #042f2e;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .hint {
+      margin-top: 24px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-align: center;
+      max-width: 340px;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <h1>Diaphragmatic breathing check-in</h1>
+  <p class="subtitle">Inhale 4s &middot; Hold 2s &middot; Exhale 9s</p>
+
+  <div id="stage" class="stage inhale">Ready</div>
+  <div id="countdown" class="countdown">&mdash;</div>
+
+  <div id="ringWrap" class="ring-wrap inhale">
+    <div id="ringGlow" class="ring ring-glow"></div>
+    <div id="ringOuter" class="ring ring-outer"></div>
+    <div id="ringInner" class="ring ring-inner"></div>
+    <div class="center-label">Follow the ring: belly rises on inhale, falls on exhale.</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div id="cycleCount" class="stat-value">0</div>
+      <div class="stat-label">Full cycles this session</div>
+    </div>
+    <div class="stat">
+      <div id="sessionTime" class="stat-value">0:00</div>
+      <div class="stat-label">Practice time</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button type="button" class="btn-primary" id="btnStart">Start</button>
+    <button type="button" class="btn-secondary" id="btnPause">Pause</button>
+    <button type="button" class="btn-secondary" id="btnReset">Reset</button>
+  </div>
+
+  <p class="hint">One full cycle is inhale, then hold, then exhale. The aperture grows while you inhale, stays wide while you hold, and shrinks while you exhale.</p>
+
+  <script>
+    const INHALE_MS = 4000;
+    const HOLD_MS = 2000;
+    const EXHALE_MS = 9000;
+
+    const RING_MIN = 120;
+    const RING_MAX = 280;
+
+    const TXT_READY = "Ready";
+    const TXT_DASH = "\u2014";
+    const TXT_RESUME = "Resume";
+    const TXT_START = "Start";
+    const TXT_STARTED = "Started";
+
+    const stageEl = document.getElementById("stage");
+    const countdownEl = document.getElementById("countdown");
+    const ringWrap = document.getElementById("ringWrap");
+    const ringGlow = document.getElementById("ringGlow");
+    const ringOuter = document.getElementById("ringOuter");
+    const ringInner = document.getElementById("ringInner");
+    const cycleCountEl = document.getElementById("cycleCount");
+    const sessionTimeEl = document.getElementById("sessionTime");
+    const btnStart = document.getElementById("btnStart");
+    const btnPause = document.getElementById("btnPause");
+    const btnReset = document.getElementById("btnReset");
+
+    /** @type {'idle'|'running'|'paused'} */
+    let state = "idle";
+    /** @type {'inhale'|'hold'|'exhale'} */
+    let phase = "inhale";
+    let phaseStart = 0;
+    let phaseDuration = INHALE_MS;
+    let raf = 0;
+    let cycles = 0;
+    let sessionStart = 0;
+    let accumulatedMs = 0;
+    let pauseStarted = 0;
+
+    const stageText = {
+      inhale: "Inhale",
+      hold: "Hold",
+      exhale: "Exhale",
+    };
+
+    function setRingSize(px, transitionMs) {
+      const t = `${transitionMs}ms cubic-bezier(0.4, 0, 0.2, 1)`;
+      [ringGlow, ringOuter, ringInner].forEach((el, i) => {
+        const scale = i === 0 ? 1.08 : i === 2 ? 0.72 : 1;
+        const s = px * scale;
+        el.style.width = `${s}px`;
+        el.style.height = `${s}px`;
+        el.style.transition = `width ${t}, height ${t}`;
+      });
+    }
+
+    function applyPhaseClass(p) {
+      ringWrap.classList.remove("inhale", "hold", "exhale");
+      ringWrap.classList.add(p);
+      stageEl.classList.remove("inhale", "hold", "exhale");
+      stageEl.classList.add(p);
+      stageEl.textContent = stageText[p];
+    }
+
+    function formatSession(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      return `${m}:${String(s).padStart(2, "0")}`;
+    }
+
+    function tick() {
+      if (state !== "running") return;
+
+      const now = performance.now();
+      const elapsed = now - phaseStart;
+      const remaining = Math.max(0, Math.ceil((phaseDuration - elapsed) / 1000));
+      countdownEl.textContent = remaining > 0 ? String(remaining) : "0";
+
+      const sessionMs = accumulatedMs + (now - sessionStart);
+      sessionTimeEl.textContent = formatSession(sessionMs);
+
+      const u = Math.min(1, elapsed / phaseDuration);
+      let size;
+
+      if (phase === "inhale") {
+        size = RING_MIN + (RING_MAX - RING_MIN) * u;
+      } else if (phase === "hold") {
+        size = RING_MAX;
+      } else {
+        size = RING_MAX - (RING_MAX - RING_MIN) * u;
+      }
+
+      setRingSize(size, 0);
+
+      if (elapsed >= phaseDuration) {
+        advancePhase();
+      }
+
+      raf = requestAnimationFrame(tick);
+    }
+
+    function advancePhase() {
+      if (phase === "inhale") {
+        phase = "hold";
+        phaseDuration = HOLD_MS;
+      } else if (phase === "hold") {
+        phase = "exhale";
+        phaseDuration = EXHALE_MS;
+      } else {
+        cycles += 1;
+        cycleCountEl.textContent = String(cycles);
+        phase = "inhale";
+        phaseDuration = INHALE_MS;
+      }
+      phaseStart = performance.now();
+      applyPhaseClass(phase);
+      const transition = phase === "hold" ? 400 : 600;
+      if (phase === "inhale") {
+        setRingSize(RING_MIN, transition);
+      } else if (phase === "hold") {
+        setRingSize(RING_MAX, transition);
+      } else {
+        setRingSize(RING_MAX, transition);
+      }
+    }
+
+    function startLoop() {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(tick);
+    }
+
+    function beginSession() {
+      state = "running";
+      sessionStart = performance.now();
+      phase = "inhale";
+      phaseDuration = INHALE_MS;
+      phaseStart = performance.now();
+      applyPhaseClass("inhale");
+      setRingSize(RING_MIN, 0);
+      btnStart.disabled = true;
+      btnStart.textContent = TXT_STARTED;
+      startLoop();
+    }
+
+    btnStart.addEventListener("click", () => {
+      if (state === "idle") {
+        cycles = 0;
+        accumulatedMs = 0;
+        cycleCountEl.textContent = "0";
+        sessionTimeEl.textContent = "0:00";
+        beginSession();
+        return;
+      }
+      if (state === "paused") {
+        state = "running";
+        const gap = performance.now() - pauseStarted;
+        phaseStart += gap;
+        sessionStart = performance.now();
+        btnStart.disabled = true;
+        btnStart.textContent = TXT_STARTED;
+        startLoop();
+        return;
+      }
+    });
+
+    btnPause.addEventListener("click", () => {
+      if (state !== "running") return;
+      state = "paused";
+      pauseStarted = performance.now();
+      accumulatedMs += pauseStarted - sessionStart;
+      cancelAnimationFrame(raf);
+      btnStart.disabled = false;
+      btnStart.textContent = TXT_RESUME;
+    });
+
+    btnReset.addEventListener("click", () => {
+      cancelAnimationFrame(raf);
+      state = "idle";
+      phase = "inhale";
+      cycles = 0;
+      accumulatedMs = 0;
+      cycleCountEl.textContent = "0";
+      sessionTimeEl.textContent = "0:00";
+      stageEl.textContent = TXT_READY;
+      stageEl.classList.remove("hold", "exhale");
+      stageEl.classList.add("inhale");
+      ringWrap.classList.remove("hold", "exhale");
+      ringWrap.classList.add("inhale");
+      countdownEl.textContent = TXT_DASH;
+      setRingSize(RING_MIN, 500);
+      btnStart.disabled = false;
+      btnStart.textContent = TXT_START;
+    });
+
+    setRingSize(RING_MIN, 0);
+  </script>
+</body>
+</html>
